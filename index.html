@@ -50,10 +50,32 @@
         </div>
         
         <div class="status-bar">
-          <div class="signal-meter">
-            <div class="signal-meter-label">SIGNAL</div>
-            <div class="signal-meter-bar">
-              <div class="signal-meter-fill" id="signalFill"></div>
+          <div class="signal-section">
+            <div class="signal-meter">
+              <div class="signal-meter-label">SIGNAL</div>
+              <div class="signal-meter-bar">
+                <div class="signal-meter-fill" id="signalFill"></div>
+              </div>
+            </div>
+            <div class="bottleneck-analysis" id="bottleneckAnalysis">
+              <div class="bottleneck-title">拖后腿分析</div>
+              <div class="bottleneck-items">
+                <div class="bn-item" data-param="vhf">
+                  <span class="bn-name">VHF</span>
+                  <div class="bn-bar"><div class="bn-fill" id="bnVhfFill"></div></div>
+                  <span class="bn-pct" id="bnVhfPct">00%</span>
+                </div>
+                <div class="bn-item" data-param="uhf">
+                  <span class="bn-name">UHF</span>
+                  <div class="bn-bar"><div class="bn-fill" id="bnUhfFill"></div></div>
+                  <span class="bn-pct" id="bnUhfPct">00%</span>
+                </div>
+                <div class="bn-item" data-param="antenna">
+                  <span class="bn-name">ANT</span>
+                  <div class="bn-bar"><div class="bn-fill" id="bnAntFill"></div></div>
+                  <span class="bn-pct" id="bnAntPct">00%</span>
+                </div>
+              </div>
             </div>
           </div>
           <div class="weather-indicator">

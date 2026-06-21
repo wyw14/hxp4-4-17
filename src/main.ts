@@ -10,6 +10,12 @@ import {
 } from './signal';
 import type { Signal, SignalsData, TunerState, WeatherOffset } from './types';
 
+interface BottleneckItemEls {
+  item: HTMLElement;
+  fill: HTMLElement;
+  pct: HTMLElement;
+}
+
 class Game {
   private renderer: CRTRenderer | null = null;
   private audioManager: AudioManager;
@@ -26,6 +32,9 @@ class Game {
   private smoothedStatic: number = 1;
   private smoothedVhsTint: number = 0;
   private smoothedSignalColor: [number, number, number] = [0.08, 0.08, 0.1];
+  private smoothedVhfMatch: number = 0;
+  private smoothedUhfMatch: number = 0;
+  private smoothedAntennaMatch: number = 0;
 
   private foundSignals: Set<string> = new Set();
   private signalOverlayActive: boolean = false;
@@ -40,6 +49,7 @@ class Game {
     binaryStream: HTMLElement;
     foundCount: HTMLElement;
     audioToggle: HTMLButtonElement;
+    bottleneck: Record<'vhf' | 'uhf' | 'antenna', BottleneckItemEls>;
   };
 
   constructor() {
@@ -54,6 +64,16 @@ class Game {
       return el;
     };
 
+    const getBnItem = (param: 'vhf' | 'uhf' | 'antenna'): BottleneckItemEls => {
+      const item = document.querySelector(`.bn-item[data-param="${param}"]`) as HTMLElement | null;
+      if (!item) throw new Error(`Bottleneck item not found: ${param}`);
+      return {
+        item,
+        fill: item.querySelector('.bn-fill') as HTMLElement,
+        pct: item.querySelector('.bn-pct') as HTMLElement
+      };
+    };
+
     return {
       signalFill: get('signalFill'),
       signalOverlay: get('signalOverlay'),
@@ -61,7 +81,12 @@ class Game {
       signalDescription: get('signalOverlay').querySelector('.signal-description') as HTMLElement,
       binaryStream: get('signalOverlay').querySelector('.binary-stream') as HTMLElement,
       foundCount: get('foundCount'),
-      audioToggle: get('audioToggle') as HTMLButtonElement
+      audioToggle: get('audioToggle') as HTMLButtonElement,
+      bottleneck: {
+        vhf: getBnItem('vhf'),
+        uhf: getBnItem('uhf'),
+        antenna: getBnItem('antenna')
+      }
     };
   }
 
@@ -157,11 +182,17 @@ class Game {
       lerp(this.smoothedSignalColor[1], targetColor[1], 0.1),
       lerp(this.smoothedSignalColor[2], targetColor[2], 0.1)
     ];
+
+    this.smoothedVhfMatch = lerp(this.smoothedVhfMatch, this.currentMatch.vhfMatch, 0.18);
+    this.smoothedUhfMatch = lerp(this.smoothedUhfMatch, this.currentMatch.uhfMatch, 0.18);
+    this.smoothedAntennaMatch = lerp(this.smoothedAntennaMatch, this.currentMatch.antennaMatch, 0.18);
   }
 
   private updateUI(): void {
     const fillPercent = Math.min(100, this.smoothedStrength * 100);
     this.elements.signalFill.style.width = `${fillPercent.toFixed(1)}%`;
+
+    this.updateBottleneck();
 
     const shouldShowOverlay = this.smoothedStrength > 0.7;
     if (shouldShowOverlay !== this.signalOverlayActive) {
@@ -191,6 +222,32 @@ class Game {
         display += Math.random() > 0.5 ? '1' : '0';
       }
       this.elements.binaryStream.textContent = display.substring(0, Math.min(len + extra, 80));
+    }
+  }
+
+  private updateBottleneck(): void {
+    const entries: Array<{ key: 'vhf' | 'uhf' | 'antenna'; value: number }> = [
+      { key: 'vhf', value: this.smoothedVhfMatch },
+      { key: 'uhf', value: this.smoothedUhfMatch },
+      { key: 'antenna', value: this.smoothedAntennaMatch }
+    ];
+
+    const max = Math.max(...entries.map(e => e.value));
+    const min = Math.min(...entries.map(e => e.value));
+    const hasSignal = this.currentMatch.signal !== null;
+    const hasClearBottleneck = hasSignal && (max - min) > 0.001;
+    let weakestKey: 'vhf' | 'uhf' | 'antenna' | null = null;
+    if (hasClearBottleneck) {
+      weakestKey = entries.find(e => e.value <= min + 0.001)!.key;
+    }
+
+    for (const { key, value } of entries) {
+      const els = this.elements.bottleneck[key];
+      const clamped = Math.min(1, Math.max(0, value));
+      const pct = Math.round(clamped * 100);
+      els.fill.style.width = `${pct}%`;
+      els.pct.textContent = `${pct.toString().padStart(2, '0')}%`;
+      els.item.classList.toggle('weakest', key === weakestKey);
     }
   }
 
